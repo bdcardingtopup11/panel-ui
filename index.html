@@ -9,6 +9,8 @@
     input,button{padding:10px;margin:4px 0;border-radius:8px;border:1px solid #334155}
     input{width:100%;background:#1e293b;color:#fff}
     button{background:#2563eb;color:#fff;cursor:pointer}
+    .row{display:flex;gap:8px;flex-wrap:wrap}
+    .row button{flex:1}
     .card{background:#1e293b;padding:12px;border-radius:10px;margin-top:10px}
     pre{background:#020617;padding:10px;border-radius:8px;overflow:auto}
   </style>
@@ -24,7 +26,14 @@
   <label>Admin Signed-in Email (আপনার নিজের জিমেইল)</label>
   <input id="adminEmail" placeholder="boss@gmail.com" />
 
-  <button onclick="connectAdmin()">Connect</button>
+  <div class="row">
+    <button onclick="connectAdmin()">Connect</button>
+    <button onclick="generateTargetLink()">Generate Target Link</button>
+  </div>
+
+  <input id="generatedLink" readonly placeholder="এখানে টার্গেট লিংক তৈরি হবে..." />
+  <button onclick="copyLink()">Copy Target Link</button>
+
   <div id="status">Status: Disconnected</div>
 
   <h3>Connected Devices</h3>
@@ -39,6 +48,30 @@
       const el = document.getElementById("logs");
       el.textContent = new Date().toLocaleTimeString() + " - " + m + "\n" + el.textContent;
     };
+
+    function generateTargetLink() {
+      const wss = document.getElementById("wssUrl").value.trim();
+      const owner = document.getElementById("ownerEmail").value.trim().toLowerCase();
+      if (!owner) return alert("আগে Owner Email দিন");
+
+      const base = location.origin + location.pathname.replace(/\/[^/]*$/, "/target.html");
+      const link = `${base}?owner=${encodeURIComponent(owner)}&wss=${encodeURIComponent(wss)}`;
+      document.getElementById("generatedLink").value = link;
+      log("Generated target link");
+    }
+
+    async function copyLink() {
+      const el = document.getElementById("generatedLink");
+      if (!el.value) return alert("আগে লিংক তৈরি করুন");
+      try {
+        await navigator.clipboard.writeText(el.value);
+        alert("কপি হয়েছে");
+      } catch {
+        el.select();
+        document.execCommand("copy");
+        alert("কপি হয়েছে");
+      }
+    }
 
     function connectAdmin() {
       const url = document.getElementById("wssUrl").value.trim();
