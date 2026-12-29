@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Admin Panel</title>
+  <style>
+    body{font-family:sans-serif;background:#0f172a;color:#e2e8f0;padding:16px}
+    input,button{padding:10px;margin:4px 0;border-radius:8px;border:1px solid #334155}
+    input{width:100%;background:#1e293b;color:#fff}
+    button{background:#2563eb;color:#fff;cursor:pointer}
+    .card{background:#1e293b;padding:12px;border-radius:10px;margin-top:10px}
+    pre{background:#020617;padding:10px;border-radius:8px;overflow:auto}
+  </style>
+</head>
+<body>
+  <h2>Admin Control Panel</h2>
+  <label>WSS URL</label>
+  <input id="wssUrl" value="wss://ff-tournament-bd.onrender.com" />
+
+  <label>Owner Email (গ্রুপ চাবি)</label>
+  <input id="ownerEmail" placeholder="group-key@gmail.com" />
+
+  <label>Admin Signed-in Email (আপনার নিজের জিমেইল)</label>
+  <input id="adminEmail" placeholder="boss@gmail.com" />
+
+  <button onclick="connectAdmin()">Connect</button>
+  <div id="status">Status: Disconnected</div>
+
+  <h3>Connected Devices</h3>
+  <div id="devices"></div>
+
+  <h3>Logs</h3>
+  <pre id="logs"></pre>
+
+  <script>
+    let ws = null;
+    const log = (m) => {
+      const el = document.getElementById("logs");
+      el.textContent = new Date().toLocaleTimeString() + " - " + m + "\n" + el.textContent;
+    };
+
+    function connectAdmin() {
+      const url = document.getElementById("wssUrl").value.trim();
+      const ownerEmail = document.getElementById("ownerEmail").value.trim().toLowerCase();
+      const adminEmail = document.getElementById("adminEmail").value.trim().toLowerCase();
+      if (!url || !ownerEmail) return alert("WSS URL আর Owner Email দিন");
+
+      ws = new WebSocket(url);
+      ws.onopen = () => {
+        document.getElementById("status").textContent = "Status: Connected";
+        log("Connected to " + url);
+        ws.send(JSON.stringify({
+          type: "register",
+          role: "admin",
+          ownerEmail,
+          signedInEmail: adminEmail || "admin",
+          deviceId: "admin-" + navigator.platform
+        }));
+      };
+
+      ws.onmessage = (ev) => {
+        const data = JSON.parse(ev.data);
+        log(JSON.stringify(data));
+        if (data.type === "device_list") renderDevices(data.devices, ownerEmail);
+      };
+
+      ws.onclose = () => {
+        document.getElementById("status").textContent = "Status: Disconnected";
+        log("Disconnected");
+      };
+    }
+
+    function sendPing(deviceId, ownerEmail) {
+      if (!ws || ws.readyState !== 1) return;
+      ws.send(JSON.stringify({
+        type: "command",
+        ownerEmail,
+        deviceId,
+        action: "ping"
+      }));
+      log("Sent ping to " + deviceId);
+    }
+
+    function renderDevices(devices, ownerEmail) {
+      const wrap = document.getElementById("devices");
+      wrap.innerHTML = "";
+      devices.filter(d => d.role === "client").forEach(d => {
+        const div = document.createElement("div");
+        div.className = "card";
+        div.innerHTML = `
+          <b>${d.deviceId}</b> (${d.online ? "ONLINE" : "OFFLINE"})<br/>
+          Signed-in Email: ${d.signedInEmail}<br/>
+          Battery: ${d.battery ?? "N/A"}<br/>
+          <button onclick="sendPing('${d.deviceId}', '${ownerEmail}')">Ping</button>
+        `;
+        wrap.appendChild(div);
+      });
+    }
+  </script>
+</body>
+</html>
