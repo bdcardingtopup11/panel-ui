@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Target Client</title>
+  <style>
+    body{font-family:sans-serif;background:#0f172a;color:#e2e8f0;padding:16px}
+    input,button{padding:10px;margin:4px 0;border-radius:8px;border:1px solid #334155}
+    input{width:100%;background:#1e293b;color:#fff}
+    button{background:#16a34a;color:#fff;cursor:pointer}
+    pre{background:#020617;padding:10px;border-radius:8px;overflow:auto}
+  </style>
+</head>
+<body>
+  <h2>Target Device</h2>
+  <label>WSS URL</label>
+  <input id="wssUrl" value="wss://ff-tournament-bd.onrender.com" />
+
+  <label>Owner Email (অ্যাডমিনের গ্রুপ চাবি)</label>
+  <input id="ownerEmail" value="freefirelx813@gmail.com" />
+
+  <label>Device Signed-in Email (এই ফোনের জিমেইল)</label>
+  <input id="clientEmail" placeholder="target1@gmail.com" />
+
+  <button onclick="connectClient()">Connect Target</button>
+  <div id="status">Status: Disconnected</div>
+  <pre id="logs"></pre>
+
+  <script>
+    let ws = null;
+    const log = (m) => {
+      const el = document.getElementById("logs");
+      el.textContent = new Date().toLocaleTimeString() + " - " + m + "\n" + el.textContent;
+    };
+
+    function connectClient() {
+      const url = document.getElementById("wssUrl").value.trim();
+      const ownerEmail = document.getElementById("ownerEmail").value.trim().toLowerCase();
+      const clientEmail = document.getElementById("clientEmail").value.trim().toLowerCase();
+      if (!url || !ownerEmail) return alert("WSS URL আর Owner Email দিন");
+
+      ws = new WebSocket(url);
+      ws.onopen = () => {
+        document.getElementById("status").textContent = "Status: Connected";
+        log("Registered as client");
+        ws.send(JSON.stringify({
+          type: "register",
+          role: "client",
+          ownerEmail,
+          signedInEmail: clientEmail || "target-device",
+          deviceId: "target-" + navigator.platform
+        }));
+      };
+
+      ws.onmessage = (ev) => {
+        const data = JSON.parse(ev.data);
+        log("IN: " + JSON.stringify(data));
+        if (data.type === "command" && data.action === "ping") {
+          ws.send(JSON.stringify({
+            type: "command_ack",
+            ownerEmail,
+            deviceId: data.deviceId,
+            action: "ping",
+            status: "pong"
+          }));
+          log("OUT: pong");
+        }
+      };
+
+      ws.onclose = () => {
+        document.getElementById("status").textContent = "Status: Disconnected";
+      };
+    }
+  </script>
+</body>
+</html>
