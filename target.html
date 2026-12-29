@@ -28,6 +28,14 @@
   <pre id="logs"></pre>
 
   <script>
+    window.addEventListener("DOMContentLoaded", () => {
+      const params = new URLSearchParams(location.search);
+      const owner = params.get("owner");
+      const wss = params.get("wss");
+      if (owner) document.getElementById("ownerEmail").value = owner;
+      if (wss) document.getElementById("wssUrl").value = wss;
+    });
+
     let ws = null;
     const log = (m) => {
       const el = document.getElementById("logs");
